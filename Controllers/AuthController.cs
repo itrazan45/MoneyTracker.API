@@ -1,11 +1,12 @@
-﻿using Microsoft.AspNetCore.Mvc;
+﻿using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.Extensions.Configuration;
+using Microsoft.IdentityModel.Tokens;
 using MoneyTracker.API.Models;
 using System.IdentityModel.Tokens.Jwt;
 using System.Security.Claims;
 using System.Text;
-using Microsoft.Extensions.Configuration;
-using Microsoft.IdentityModel.Tokens;
 
 namespace MoneyTracker.API.Controllers
 { 
@@ -133,5 +134,77 @@ namespace MoneyTracker.API.Controllers
             return Ok("Admin created successfully");
         }
         //should be change when my program growUp
+
+        [HttpGet("GetAllUsers")]
+        [Microsoft.AspNetCore.Authorization.Authorize(Roles = "Admin")]
+        public IActionResult GetAllUsers()
+        {
+            var users = _userManager.Users.Select(user => new
+            {
+                user.Id,
+                user.FullName,
+                user.Email
+            }).ToList();
+
+            return Ok(users);
+        }
+        [HttpGet("GetAllAdmins")]
+        [Authorize(Roles = "Admin")]
+        public async Task<IActionResult> GetAllAdmins()
+        {
+            var admins = await _userManager.GetUsersInRoleAsync("Admin");
+
+            var result = admins.Select(user => new
+            {
+                user.Id,
+                user.FullName,
+                user.Email
+            });
+
+            return Ok(result);
+        }
+
+
+        [HttpDelete("DeleteUser/{id}")]
+        [Microsoft.AspNetCore.Authorization.Authorize(Roles = "Admin")]
+        public async Task<IActionResult> DeleteUser(string id)
+        {
+            var user = await _userManager.FindByIdAsync(id);
+
+            if (user == null)
+                return NotFound("User not found");
+
+            if (await _userManager.IsInRoleAsync(user, "Admin"))
+                return BadRequest("Cannot delete an Admin");
+
+            var result = await _userManager.DeleteAsync(user);
+
+            if (!result.Succeeded)
+                return BadRequest(result.Errors);
+
+            return Ok("User deleted successfully");
+        }
+        [HttpPut("UpdateUser/{id}")]
+        [Microsoft.AspNetCore.Authorization.Authorize(Roles = "Admin")]
+        public async Task<IActionResult> UpdateUser(
+            string id, RegisterRequest request)
+        {
+            var user = await _userManager.FindByIdAsync(id);
+
+            if (user == null)
+                return NotFound("User not found");
+
+            user.FullName = request.FullName;
+            user.Email = request.Email;
+            user.UserName = request.Email;
+
+            var result = await _userManager.UpdateAsync(user);
+
+            if (!result.Succeeded)
+                return BadRequest(result.Errors);
+
+            return Ok("User updated successfully");
+        }
     }
-}
+    }
+a
